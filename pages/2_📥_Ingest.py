@@ -10,12 +10,48 @@ st.set_page_config(
     layout="wide"
 )
 
-# Custom fonts
+# Custom fonts and premium cards styling
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap');
     html, body, [class*="css"] {
         font-family: 'Outfit', sans-serif;
+    }
+    
+    /* Premium Instructions Cards Styling */
+    .guide-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin: 10px 0;
+    }
+    .guide-card {
+        padding: 16px;
+        border-radius: 10px;
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.15);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        transition: transform 0.2s, border-color 0.2s;
+    }
+    .guide-card:hover {
+        transform: translateY(-1px);
+        border-color: var(--primary-color);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .guide-icon {
+        font-size: 24px;
+        margin-bottom: 8px;
+    }
+    .guide-title {
+        font-weight: 600;
+        font-size: 15px;
+        margin-bottom: 6px;
+        color: var(--text-color);
+    }
+    .guide-desc {
+        font-size: 13px;
+        color: rgba(128, 128, 128, 0.85);
+        line-height: 1.45;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -31,6 +67,36 @@ try:
 except Exception as e:
     setup_successful = False
     setup_error = e
+
+if setup_successful:
+    # Beautiful Ingestion Guide Expander
+    with st.expander("📖 Ingestion Instructions & Operations Guide", expanded=True):
+        st.markdown("""
+        <div class="guide-grid">
+            <div class="guide-card">
+                <div class="guide-icon">📥</div>
+                <div class="guide-title">Adding New Documents</div>
+                <div class="guide-desc">
+                    1. Drag and drop your files (<b>.txt, .md, .pdf</b>) into the uploader panel below.<br>
+                    2. Click the <b>Ingest & Index Documents</b> button to run splitting and generate embeddings.
+                </div>
+            </div>
+            <div class="guide-card">
+                <div class="guide-icon">🔄</div>
+                <div class="guide-title">Updating & Appending</div>
+                <div class="guide-desc">
+                    You can add new files or updated manuals at any time. When you re-run ingestion, the system embeds and appends the new chunks to the active collection.
+                </div>
+            </div>
+            <div class="guide-card">
+                <div class="guide-icon">🗑️</div>
+                <div class="guide-title">Clearing / Rebuilding</div>
+                <div class="guide-desc">
+                    To completely reset the RAG database, click <b>Clear Vector Database</b>. This deletes all persisted vectors so you can index a fresh set of documents.
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
 if not setup_successful:
     st.error("⚠️ Setup Configuration Error")
@@ -67,13 +133,35 @@ else:
             st.success(f"Successfully saved {saved_count} files to data folder: `{config.DATA_DIR}`")
             
         st.markdown("---")
-        
         st.subheader("⚙️ Processing Settings")
-        chunk_size = st.number_input("Chunk Size (Tokens)", min_value=100, max_value=2000, value=config.CHUNK_SIZE, step=50)
-        chunk_overlap = st.number_input("Chunk Overlap (Tokens)", min_value=0, max_value=500, value=config.CHUNK_OVERLAP, step=10)
         
-        # Trigger Ingestion
-        if st.button("🚀 Ingest & Index Documents", use_container_width=True):
+        with st.container(border=True):
+            chunk_size = st.slider(
+                "Chunk Size (Tokens)", 
+                min_value=100, 
+                max_value=2000, 
+                value=int(config.CHUNK_SIZE), 
+                step=50,
+                help="Determines the size of each document snippet in tokens. Smaller chunks capture local facts better, while larger chunks preserve broad context."
+            )
+            
+            # Ensure overlap doesn't exceed chunk size
+            max_overlap = min(500, chunk_size - 50)
+            chunk_overlap = st.slider(
+                "Chunk Overlap (Tokens)", 
+                min_value=0, 
+                max_value=max_overlap, 
+                value=min(int(config.CHUNK_OVERLAP), max_overlap), 
+                step=10,
+                help="Number of tokens shared between adjacent chunks. Overlap prevents information loss at chunk boundaries."
+            )
+            
+            st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+            
+            # Trigger Ingestion
+            ingest_clicked = st.button("🚀 Ingest & Index Documents", use_container_width=True, type="primary")
+            
+        if ingest_clicked:
             progress_bar = st.progress(0, text="Reading and converting documents...")
             
             def update_progress(percent):
@@ -135,12 +223,4 @@ else:
                 file_size_kb = os.path.getsize(file) / 1024.0
                 st.markdown(f"**📄 {file.name}** ({file_size_kb:.2f} KB)")
                 
-            st.markdown("---")
-            # Option to clean/wipe collection
-            if st.button("🗑️ Wipe Vector Database (Reset)"):
-                try:
-                    retriever.vectordb.delete_collection()
-                    st.success("Wiped ChromaDB collection successfully!")
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"Failed to wipe collection: {e}")
+

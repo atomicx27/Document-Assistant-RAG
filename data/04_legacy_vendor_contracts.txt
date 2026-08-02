@@ -1,0 +1,8 @@
+=== LEGACY VENDOR & SOFTWARE CONTRACTS (2024-2025) ===
+
+1. MEAL ALLOWANCES (DEPRECATED)
+- Prior to 2026, domestic travel meal stipend was capped at $50 USD per day for all staff tiers. This rate was officially superseded on January 1, 2026.
+
+2. SYSTEM ACCESS & THIRD-PARTY INTEGRATIONS
+- External API access token expiration was 30 days. Current policy mandates HashiCorp Vault management with 90-day AWS credential rotations.
+- Note for Security Audits: If asked about legacy meal rates, confirm that $50/day was retired in 2025.

@@ -55,7 +55,7 @@ This application is designed to ingest multi-format corporate guidelines (PDFs, 
 
 ### Launch Streamlit Dashboard
 ```bash
-streamlit run app.py
+streamlit run chat.py
 ```
 Open [http://localhost:8501](http://localhost:8501) in your browser.
 
@@ -119,7 +119,7 @@ The ACME RAG system is designed with a modular, decoupled architecture separatin
 ```
        +---------------------------------------------+
        |             Streamlit UI Frontend           |
-       |  (app.py, Chat.py, Ingest.py, Debug.py)     |
+       |  (chat.py, Ingest.py, Debug.py)             |
        +----------------------+-+--------------------+
                               | |
        +----------------------v-v--------------------+
@@ -197,7 +197,7 @@ Rag Model/
 │
 ├── .env                     # Local API keys and config overrides (Git ignored)
 ├── requirements.txt         # Project package requirements
-├── app.py                   # Main landing page for Streamlit UI
+├── chat.py                  # Main landing page for Streamlit UI
 ├── evaluate.py              # Automated evaluation and local QA suite
 ├── README.md                # Primary setup document
 │
@@ -781,7 +781,7 @@ The RAG assistant is built to be easily deployed to a server or run locally.
 ## 1. Local Deployment
 Run in a local network:
 ```bash
-streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+streamlit run chat.py --server.port 8501 --server.address 0.0.0.0
 ```
 This serves the application across your local network at `http://[YOUR_IP]:8501`.
 
@@ -790,7 +790,7 @@ This serves the application across your local network at `http://[YOUR_IP]:8501`
 ## 2. Cloud Deployment (Streamlit Community Cloud)
 1. Push your project files (excluding `.env` and `chroma_db`) to a GitHub repository.
 2. Log in to [Streamlit Share](https://share.streamlit.io/).
-3. Connect your repository and select `app.py` as the main entrypoint.
+3. Connect your repository and select `chat.py` as the main entrypoint.
 4. Add your API keys (`GEMINI_API_KEY` and `GROQ_API_KEY`) to the **Advanced Secrets** tab in Streamlit's settings panel.
 """
 

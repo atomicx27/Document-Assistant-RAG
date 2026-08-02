@@ -1,0 +1,9 @@
+=== ACME CORP SECURITY & COMPLIANCE POLICY ===
+
+1. ACCESS CONTROL & SECRETS MANAGEMENT
+- Production AWS credentials must be rotated every 90 days via HashiCorp Vault.
+- P1 incident handling overrides standard access controls ONLY when authorized by the Lead Site Reliability Engineer (SRE).
+
+2. APPROVED THIRD-PARTY SOFTWARE
+- Development tools require SOC 2 Type II compliance approval from the InfoSec team.
+- Local LLM models or unauthorized API proxies are strictly prohibited on corporate workstations.

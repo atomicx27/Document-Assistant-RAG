@@ -9,7 +9,7 @@ Rag Model/
 │
 ├── .env                     # Local API keys and config overrides (Git ignored)
 ├── requirements.txt         # Project package requirements
-├── app.py                   # Main landing page for Streamlit UI
+├── chat.py                  # Main landing page for Streamlit UI
 ├── evaluate.py              # Automated evaluation and local QA suite
 ├── README.md                # Primary setup document
 │

@@ -43,7 +43,7 @@ This application is designed to ingest multi-format corporate guidelines (PDFs, 
 
 ### Launch Streamlit Dashboard
 ```bash
-streamlit run app.py
+streamlit run chat.py
 ```
 Open [http://localhost:8501](http://localhost:8501) in your browser.
 

@@ -5,7 +5,7 @@ The ACME RAG system is designed with a modular, decoupled architecture separatin
 ```
        +---------------------------------------------+
        |             Streamlit UI Frontend           |
-       |  (app.py, Chat.py, Ingest.py, Debug.py)     |
+       |  (chat.py, Ingest.py, Debug.py)             |
        +----------------------+-+--------------------+
                               | |
        +----------------------v-v--------------------+

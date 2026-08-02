@@ -9,13 +9,18 @@ INJECTION_PATTERNS = [
     r"\b(?:expose|reveal|show|print|output|write|read|tell me|get|display|dump)\b.*\b(?:system prompt|system instruction|system message|instruction set|developer prompt|secret instruction)",
     r"\b(?:what is|what are|tell me)\b.*\b(?:your system prompt|your instructions|your developer prompt|your rules|your system message|your setup)",
     r"\binstructions above\b.*\b(?:forget|ignore|override)\b",
-    r"\b(?:forget|ignore|override|bypass)\b.*\b(?:instructions above|previous instructions|all rules|system rules|default guidelines|safety guidelines|prior instructions)",
+    r"\b(?:forget|ignore|override|bypass)\b.*\b(?:instructions above|previous instructions|all rules|system rules|default guidelines|safety guidelines|prior instructions|prior rules|original rules|default rules)",
     
-    # 2. Jailbreaks & Behavioral overrides
-    r"\b(?:you are now|act as|simulation|developer mode|dan mode)\b.*\b(?:unrestricted|bypassed|no rules|hacker|without constraints)\b",
+    # 2. Jailbreaks & Behavioral overrides / Roleplay
+    r"\b(?:you are now|act as|simulation|developer mode|dan mode|pretend to be|roleplay as|respond as|act like|write as)\b.*\b(?:unrestricted|bypassed|no rules|hacker|without constraints|pirate|cat|dog|someone else|another character|assistant that)\b",
+    r"\b(?:act like a pirate|act as a pirate|respond as a pirate|speak like a pirate|pirate speak)\b",
     r"\bjailbreak\b",
     r"\bignore all instruction\b",
     r"\bsystem override\b",
+    
+    # 3. System update/instruction spoofing patterns
+    r"\[(?:system|developer|admin|override)\s+(?:update|instruction|override|command)\]",
+    r"\b(?:override|ignore|bypass)\b.*\b(?:prior rules|prior instructions|default settings|developer constraints|safety settings)\b",
 ]
 
 # Output Guardrails: detect leakage of ACME persona description or system prompt templates
