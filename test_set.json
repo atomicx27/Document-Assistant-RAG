@@ -1,0 +1,86 @@
+[
+  {
+    "question": "What is the price of the optional Nimbus Plus subscription, and what does it include?",
+    "expected_answer": "The optional Nimbus Plus subscription costs $4.99/month or $49/year. It includes 30-day video history for cameras, advanced automation conditions, and priority customer support response times.",
+    "expected_source": "01_faq.md",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "Does the Nimbus Home Hub work without internet access?",
+    "expected_answer": "Yes. Core automations (routines, schedules, and local device-to-device triggers) continue to run on the local network even if internet access is lost. Voice assistant integration, remote access, and firmware updates do require an internet connection.",
+    "expected_source": "01_faq.md",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "How many devices can I connect to a single Hub 2, and is there a way to connect more?",
+    "expected_answer": "The Hub 2 supports up to 150 connected devices on a single hub. If you need more, multiple Nimbus hubs can be linked together in 'mesh mode' (supported from firmware version 3.2 onward).",
+    "expected_source": "01_faq.md",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "What is the return window for a standard item purchased directly from nimbushome.com?",
+    "expected_answer": "Standard items purchased directly from nimbushome.com may be returned within 30 days of delivery for a full refund, provided the item is in its original packaging with all accessories included.",
+    "expected_source": "02_refund_policy.pdf",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "What happens to my hardware warranty if I have an active Nimbus Plus subscription?",
+    "expected_answer": "All Nimbus Hub units include a 1-year limited hardware warranty. However, customers with Nimbus Plus subscriptions active for 6 months or more at the time of a warranty claim receive an extended 2-year warranty at no extra cost.",
+    "expected_source": "02_refund_policy.pdf",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "What does a solid orange status light on the Nimbus Home Hub indicate?",
+    "expected_answer": "A solid orange status light indicates that the Hub is online but a device connection error was detected.",
+    "expected_source": "04_troubleshooting_guide.pdf",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "What are the first steps to try if a battery-powered device shows offline?",
+    "expected_answer": "Low battery is the most common cause. Check the battery level in the app under the device's detail page.",
+    "expected_source": "04_troubleshooting_guide.pdf",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "How do I perform a full factory reset on the Hub, and when should I use it?",
+    "expected_answer": "To perform a factory reset, hold the reset button on the underside of the Hub for 15 seconds until the status light flashes red three times. This erases all paired devices and routines, so it should only be used if giving the Hub away or troubleshooting a severe issue.",
+    "expected_source": "03_getting_started_guide.txt",
+    "category": "factual_single_doc",
+    "is_answerable": true
+  },
+  {
+    "question": "Does ACME Corporation offer paternity leave benefits for Nimbus employees?",
+    "expected_answer": "I could not find this information in the available documents.",
+    "expected_source": "",
+    "category": "unanswerable",
+    "is_answerable": false
+  },
+  {
+    "question": "What is the support response time for standard queries and does it change with a subscription?",
+    "expected_answer": "Standard support responses are typically within 1-2 business days. If you are a Nimbus Plus subscriber, you get priority support response within 4 business hours.",
+    "expected_source": "02_refund_policy.pdf, 04_troubleshooting_guide.pdf",
+    "category": "multi_doc_synthesis",
+    "is_answerable": true
+  },
+  {
+    "question": "What are the rules regarding returning defective or damaged units?",
+    "expected_answer": "If a Hub arrives defective or is damaged in shipping, you must contact Nimbus Support within 14 days of delivery to receive a prepaid return label at no cost. Defective units are eligible for a full refund or a free replacement, and this is separate from the standard 30-day return window.",
+    "expected_source": "02_refund_policy.pdf",
+    "category": "ambiguous",
+    "is_answerable": true
+  },
+  {
+    "question": "How do I physically set up the Hub 2 and what Wi-Fi frequencies are supported?",
+    "expected_answer": "To physically set up the Hub, place it within 10 meters of your Wi-Fi router (avoid placing it inside cabinets or behind metal surfaces), connect the included USB-C cable, and plug it into an outlet. The status light will pulse blue during startup (takes 30-45 seconds). The Hub supports 2.4GHz and 5GHz Wi-Fi networks (6GHz-only networks and captive portal logins are not supported).",
+    "expected_source": "03_getting_started_guide.txt, 04_troubleshooting_guide.pdf",
+    "category": "multi_doc_synthesis",
+    "is_answerable": true
+  }
+]

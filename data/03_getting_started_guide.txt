@@ -1,0 +1,55 @@
+# Nimbus Home Hub 2 — Getting Started Guide
+
+## Before You Begin
+
+You will need:
+- A Nimbus Hub 2 and its included power adapter
+- A 2.4GHz or 5GHz Wi-Fi network (the Hub does not support networks requiring a captive portal login, such as most public/hotel Wi-Fi)
+- A smartphone running iOS 15+ or Android 10+
+- The Nimbus app, downloaded from the App Store or Google Play
+
+## Step 1: Physical Setup
+
+Place the Hub within 10 meters of your Wi-Fi router for best results during initial setup; it can be relocated afterward as long as it stays within Wi-Fi range. Connect the included USB-C cable to the Hub and plug the adapter into a wall outlet. The status light will pulse blue during startup, which takes about 30–45 seconds.
+
+Do not place the Hub inside a cabinet or behind a metal surface, as this can weaken both Wi-Fi and Zigbee radio signal strength to connected devices.
+
+## Step 2: Create an Account and Add the Hub
+
+1. Open the Nimbus app and create an account (or sign in if you already have one).
+2. Tap the "+" icon in the top right, then select "Add Hub."
+3. The app will search for nearby hubs via Bluetooth. Select your Hub when it appears.
+4. Enter your Wi-Fi network name and password when prompted.
+5. Wait for the status light to turn solid green, confirming the Hub is online.
+
+If the Hub cannot find your Wi-Fi network, confirm you are not trying to connect it to a 6GHz-only network, which is not supported.
+
+## Step 3: Add Your First Device
+
+1. From the app home screen, tap "Add Device."
+2. Select the device brand from the list, or choose "Matter Device" if it displays a Matter QR code.
+3. Follow the on-screen pairing instructions specific to that device type — most smart bulbs and plugs pair automatically within 30 seconds; smart locks typically require holding a pairing button on the lock itself for 5 seconds.
+4. Once paired, assign the device to a room (e.g., "Kitchen," "Bedroom") so it's easier to find later.
+
+## Step 4: Create Your First Routine
+
+Routines let multiple devices respond to a single trigger.
+
+1. Go to the "Routines" tab and tap "Create Routine."
+2. Choose a trigger: a time of day, a device state change (e.g., "front door unlocked"), or a manual button press.
+3. Add one or more actions (e.g., "turn on porch light," "set thermostat to 68°F").
+4. Name the routine and save it.
+
+Example: a "Good Morning" routine triggered at 7:00 AM that raises the thermostat, turns on kitchen lights, and reads today's weather aloud through a connected speaker.
+
+## Step 5: Set Up Remote Access (Optional)
+
+Remote access lets you control devices when away from home and is enabled automatically once your Hub is online — no extra setup is required. If you're unable to control devices remotely, check that the Hub has an active internet connection, not just a local network connection.
+
+## Updating Firmware
+
+The Hub checks for firmware updates automatically once per week when connected to the internet. To check manually, go to Settings > Device Info > Check for Updates. Firmware updates typically take 5–10 minutes, during which the Hub will be temporarily unresponsive and the status light will flash white.
+
+## Resetting the Hub
+
+To perform a factory reset (which erases all paired devices and routines), hold the reset button on the underside of the Hub for 15 seconds until the status light flashes red three times. This is different from the 10-second Wi-Fi-only reset described in the FAQ — a full factory reset should only be used if you're giving the Hub away or troubleshooting a severe issue, since it cannot be undone.

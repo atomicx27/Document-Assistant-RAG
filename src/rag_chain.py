@@ -1,0 +1,140 @@
+from typing import List, Dict, Any, Tuple
+from litellm import completion
+
+from src import config
+from src.retriever import DocumentRetriever
+from src.generator import AnswerGenerator
+from src.utils import logger, retry_with_backoff
+
+class RAGChain:
+    def __init__(self):
+        self.retriever = DocumentRetriever()
+        self.generator = AnswerGenerator()
+        
+    @retry_with_backoff(max_retries=2)
+    def reformulate_query(self, query: str, history: List[Tuple[str, str]] = None, model: str = None) -> str:
+        """
+        Uses LLM to reformulate a user's question into a search query optimized for vector retrieval.
+        For example: "how do I get my money back?" -> "refund policy return process"
+        """
+        active_model = model or config.LLM_MODEL
+        if not config.ENABLE_QUERY_REFORMULATION or config.IS_MOCK_GENERATOR or active_model == "mock" or not history:
+            return query
+            
+        system_prompt = (
+            "You are a search query optimizer.\n"
+            "Analyze the user's question (and context history if available) and output ONLY "
+            "the keywords and search phrases that should be embedded and queried in a vector "
+            "database. Do NOT add any conversational filler, explanations, or quotes. "
+            "Output ONLY the optimized query keywords."
+        )
+        
+        messages = [{"role": "system", "content": system_prompt}]
+        
+        # Include conversation history for context if present
+        if history:
+            for user_msg, assistant_msg in history[-2:]:  # Keep it short
+                messages.append({"role": "user", "content": user_msg})
+                messages.append({"role": "assistant", "content": assistant_msg})
+                
+        messages.append({"role": "user", "content": f"Optimize search keywords for this question: '{query}'"})
+        
+        try:
+            logger.info(f"Optimizing query keywords using model {active_model}...")
+            api_key = config.GROQ_API_KEY if "groq/" in active_model else config.GEMINI_API_KEY
+            response = completion(
+                model=active_model,
+                messages=messages,
+                api_key=api_key,
+                temperature=0.0
+            )
+            optimized = response.choices[0].message.content.strip()
+            # Clean up potential quotes
+            optimized = optimized.strip('"\'')
+            logger.info(f"Original: '{query}' | Reformulated: '{optimized}'")
+            return optimized
+        except Exception as e:
+            if "rate_limit" in str(e).lower() or "429" in str(e):
+                logger.warning(f"Query reformulation hit rate limit: {e}. Retrying...")
+                raise e
+            logger.warning(f"Query reformulation failed ({e}). Falling back to original query.")
+            return query
+            
+    def run(
+        self, 
+        query: str, 
+        history: List[Tuple[str, str]] = None,
+        top_k: int = None,
+        similarity_threshold: float = None,
+        model: str = None
+    ) -> Dict[str, Any]:
+        """
+        Executes full RAG workflow:
+        1. Reformulates query (if enabled)
+        2. Retrieves chunks from ChromaDB
+        3. Invokes generator or refuses gracefully if no chunks were found
+        """
+        # Step 1: Reformulate query
+        search_query = self.reformulate_query(query, history, model=model)
+        
+        # Check if query is a self-identity or capabilities question
+        lower_query = query.lower().strip("?. ")
+        identity_keywords = ["who are you", "what are you", "your name", "what can you do", "how can you help", "what is your job", "what is your role", "your persona"]
+        is_identity_query = any(kw in lower_query for kw in identity_keywords)
+
+        # Step 2: Retrieve chunks
+        if is_identity_query:
+            retrieved_chunks = []
+        else:
+            retrieved_chunks = self.retriever.retrieve(
+                query=search_query,
+                top_k=top_k,
+                similarity_threshold=similarity_threshold
+            )
+        
+        # Step 3: Handle refusal or generation
+        # If retriever returns no chunks (and it is not an identity query)
+        if not retrieved_chunks and not is_identity_query:
+            refusal_msg = "I could not find this information in the available documents."
+            return {
+                "answer": refusal_msg,
+                "sources": [],
+                "is_refusal": True,
+                "reformulated_query": search_query
+            }
+            
+        # Generate answer from retrieved chunks
+        try:
+            answer = self.generator.generate_answer(
+                query=query,
+                retrieved_chunks=retrieved_chunks,
+                history=history,
+                model=model
+            )
+            
+            # Double check if LLM responded with the refusal fallback message
+            refusal_text = "I could not find this information in the available documents."
+            is_refusal = refusal_text.lower() in answer.lower()
+            
+            return {
+                "answer": answer,
+                "sources": [
+                    {
+                        "source": c["metadata"].get("source", "unknown"),
+                        "page": c["metadata"].get("page", 1),
+                        "snippet": c["page_content"],
+                        "score": c["similarity"]
+                    }
+                    for c in retrieved_chunks
+                ],
+                "is_refusal": is_refusal,
+                "reformulated_query": search_query
+            }
+        except Exception as e:
+            logger.error(f"Error during generator invocation: {e}")
+            return {
+                "answer": f"Sorry, I encountered an error generating an answer: {e}",
+                "sources": [],
+                "is_refusal": True,
+                "reformulated_query": search_query
+            }

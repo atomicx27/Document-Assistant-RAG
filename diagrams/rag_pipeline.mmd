@@ -1,0 +1,41 @@
+graph TD
+    %% Ingestion Pipeline %%
+    subgraph Ingestion ["1. INGESTION PIPELINE (ingest.py)"]
+        style Ingestion fill:#f9f9fb,stroke:#4a5568,stroke-width:2px;
+        A["📁 Source Files (.pdf, .txt, .md in /data)"] --> B["⚡ Parallel Loader (ThreadPoolExecutor)"]
+        B --> C["🧹 Text Preprocessor (Unicode, whitespace, header cleanup)"]
+        C --> D["✂️ Recursive Splitter (Token-based split via tiktoken)"]
+        D --> E["🗂️ Deduplicator (SHA256 exact match + Jaccard similarity)"]
+        E --> F["🧠 Gemini Embeddings (gemini-embedding-001)"]
+        F --> G[("🗄️ ChromaDB (Vector Store)")]
+    end
+
+    %% RAG Q&A Pipeline %%
+    subgraph QA ["2. RAG Q&A PIPELINE (rag_chain.py)"]
+        style QA fill:#f7fafc,stroke:#2b6cb0,stroke-width:2px;
+        H["👤 User Query"] --> I["🔄 Query Reformulator (Gemini keyword optimization)"]
+        I --> J["🔍 Vector Search (similarity_search_with_score)"]
+        G -.->|Query| J
+        J --> K["📐 Score Converter (similarity = 1 / (1 + distance))"]
+        K --> L{"Similarity >= Threshold?"}
+        
+        %% Refusal Branch %%
+        L -->|No Chunks Found| M["❌ Graceful Refusal ('I could not find this information...')"]
+        
+        %% Generation Branch %%
+        L -->|Chunks Found| N["📄 Document Context (Format sources, pages & scores)"]
+        N --> O["🤖 Answer Generator (Gemini + injection defense + strict citations)"]
+        H --> O
+        O --> P["📝 Final Grounded Answer"]
+    end
+
+    %% Styles for key nodes
+    classDef database fill:#ebf8ff,stroke:#3182ce,stroke-width:2px;
+    classDef model fill:#faf089,stroke:#d69e2e,stroke-width:2px;
+    classDef input fill:#e6fffa,stroke:#319795,stroke-width:2px;
+    classDef output fill:#f0fff4,stroke:#38a169,stroke-width:2px;
+
+    class G database;
+    class F,I,O model;
+    class A,H input;
+    class M,P output;
