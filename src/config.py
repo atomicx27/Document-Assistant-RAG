@@ -46,6 +46,7 @@ CHROMA_PERSIST_DIR = str(BASE_DIR / os.getenv("CHROMA_PERSIST_DIR", "chroma_db")
 
 # Directories
 DATA_DIR = str(BASE_DIR / os.getenv("DATA_DIR", "data"))
+PROMPTS_DIR = str(BASE_DIR / os.getenv("PROMPTS_DIR", "prompts"))
 
 # Memory
 MAX_CONVERSATION_HISTORY = int(os.getenv("MAX_CONVERSATION_HISTORY", "5"))

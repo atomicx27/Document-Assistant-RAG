@@ -41,7 +41,7 @@ def judge_correctness(question: str, expected: str, actual: str) -> Dict[str, An
             "reasoning": "Mock evaluation: matched expected refusal state."
         }
 
-    system_prompt = (
+    default_system_prompt = (
         "You are an objective AI evaluator.\n"
         "Your task is to compare an actual generated answer to an expected reference answer "
         "and determine if the actual answer is correct.\n\n"
@@ -57,6 +57,8 @@ def judge_correctness(question: str, expected: str, actual: str) -> Dict[str, An
         '  "reasoning": "Brief explanation."\n'
         "}"
     )
+    from src.prompt_loader import load_prompt
+    system_prompt = load_prompt("judge_correctness.txt", default_system_prompt)
     
     user_prompt = (
         f"Question: {question}\n\n"
@@ -99,7 +101,7 @@ def judge_groundedness(actual_answer: str, retrieved_context: str) -> Dict[str, 
             "reasoning": "Mock evaluation: assumes fully grounded in mock mode."
         }
 
-    system_prompt = (
+    default_system_prompt = (
         "You are an objective AI evaluator checking for hallucinations.\n"
         "Determine if the actual answer contains claims or information NOT found "
         "in the provided context blocks. Ignore references to page numbers or source names.\n"
@@ -110,6 +112,8 @@ def judge_groundedness(actual_answer: str, retrieved_context: str) -> Dict[str, 
         '  "reasoning": "Brief explanation."\n'
         "}"
     )
+    from src.prompt_loader import load_prompt
+    system_prompt = load_prompt("judge_groundedness.txt", default_system_prompt)
     
     user_prompt = (
         f"Provided Context Chunks:\n{retrieved_context}\n\n"

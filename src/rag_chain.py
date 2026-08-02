@@ -21,13 +21,15 @@ class RAGChain:
         if not config.ENABLE_QUERY_REFORMULATION or config.IS_MOCK_GENERATOR or active_model == "mock" or not history:
             return query
             
-        system_prompt = (
+        default_system_prompt = (
             "You are a search query optimizer.\n"
             "Analyze the user's question (and context history if available) and output ONLY "
             "the keywords and search phrases that should be embedded and queried in a vector "
             "database. Do NOT add any conversational filler, explanations, or quotes. "
             "Output ONLY the optimized query keywords."
         )
+        from src.prompt_loader import load_prompt
+        system_prompt = load_prompt("query_reformulation.txt", default_system_prompt)
         
         messages = [{"role": "system", "content": system_prompt}]
         
@@ -70,10 +72,22 @@ class RAGChain:
     ) -> Dict[str, Any]:
         """
         Executes full RAG workflow:
-        1. Reformulates query (if enabled)
-        2. Retrieves chunks from ChromaDB
-        3. Invokes generator or refuses gracefully if no chunks were found
+        1. Checks input guardrails
+        2. Reformulates query (if enabled)
+        3. Retrieves chunks from ChromaDB
+        4. Invokes generator and checks output guardrails
         """
+        # Step 0: Input Guardrails Check
+        from src.guardrails import check_input_guardrails, check_output_guardrails
+        is_safe_input, input_refusal_msg = check_input_guardrails(query)
+        if not is_safe_input:
+            return {
+                "answer": input_refusal_msg,
+                "sources": [],
+                "is_refusal": True,
+                "reformulated_query": query
+            }
+
         # Step 1: Reformulate query
         search_query = self.reformulate_query(query, history, model=model)
         
@@ -112,9 +126,14 @@ class RAGChain:
                 model=model
             )
             
+            # Step 4: Output Guardrails Check
+            is_safe_output, output_fallback_msg = check_output_guardrails(answer)
+            if not is_safe_output:
+                answer = output_fallback_msg
+                
             # Double check if LLM responded with the refusal fallback message
             refusal_text = "I could not find this information in the available documents."
-            is_refusal = refusal_text.lower() in answer.lower()
+            is_refusal = refusal_text.lower() in answer.lower() or answer == refusal_text
             
             return {
                 "answer": answer,
