@@ -20,6 +20,22 @@ def generate_chunk_id(content: str, source: str, chunk_index: int) -> str:
     hasher.update(str(chunk_index).encode('utf-8'))
     return hasher.hexdigest()
 
+def generate_content_hash(content: str) -> str:
+    """Generates a SHA256 hash of normalized chunk content for exact deduplication."""
+    return hashlib.sha256(content.strip().encode('utf-8')).hexdigest()
+
+class MockEmbeddings:
+    """Deterministic mock embeddings for offline testing and key-less execution."""
+    def __init__(self, model: str = "models/gemini-embedding-001", google_api_key: str = "mock_key"):
+        self.dim = 3072 if "gemini-embedding" in model else 768
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        return [[0.1] * self.dim for _ in texts]
+
+    def embed_query(self, text: str) -> List[float]:
+        return [0.1] * self.dim
+
+
 def get_shingles(text: str, k: int = 5) -> set:
     """Helper to split text into k-character shingles for Jaccard similarity."""
     shingles = set()

@@ -1,30 +1,12 @@
 import os
 import json
 import time
+import argparse
 from typing import Dict, Any, List
 from litellm import completion
 
 from src import config
 from src.utils import logger, retry_with_backoff
-
-# Use a separate database directory for evaluation to avoid file locks with the Streamlit app
-config.CHROMA_PERSIST_DIR = str(config.BASE_DIR / "chroma_db_eval")
-
-# In mock embeddings mode, clear the database directory to ensure query/document vector consistency
-if config.IS_MOCK_EMBEDDINGS:
-    import shutil
-    db_path = config.CHROMA_PERSIST_DIR
-    if os.path.exists(db_path):
-        try:
-            shutil.rmtree(db_path)
-            logger.info("Cleared evaluation database directory to ensure mock embedding consistency.")
-        except Exception as e:
-            logger.warning(f"Failed to clear evaluation database directory: {e}")
-
-from src.rag_chain import RAGChain
-
-# Initialize the RAG chain
-rag_chain = RAGChain()
 
 @retry_with_backoff(max_retries=5)
 def judge_correctness(question: str, expected: str, actual: str) -> Dict[str, Any]:
@@ -150,6 +132,17 @@ def run_evaluation(test_set_path: str = "test_set.json", output_path: str = "eva
     if not os.path.exists(test_set_path):
         print(f"Error: Test set file '{test_set_path}' not found.")
         return
+
+    # Use a separate database directory for evaluation to avoid file locks with the Streamlit app
+    config.CHROMA_PERSIST_DIR = str(config.BASE_DIR / "chroma_db_eval")
+    if config.IS_MOCK_EMBEDDINGS:
+        import shutil
+        if os.path.exists(config.CHROMA_PERSIST_DIR):
+            shutil.rmtree(config.CHROMA_PERSIST_DIR, ignore_errors=True)
+            logger.info("Cleared evaluation database directory to ensure mock embedding consistency.")
+
+    from src.rag_chain import RAGChain
+    rag_chain = RAGChain()
         
     with open(test_set_path, "r", encoding="utf-8") as f:
         test_cases = json.load(f)
@@ -171,6 +164,7 @@ def run_evaluation(test_set_path: str = "test_set.json", output_path: str = "eva
         print("WARNING: Collection is empty! Auto-running ingestion on sample data first...")
         from src.ingest import ingest_pipeline
         ingest_pipeline()
+        rag_chain.retriever.refresh_index()
         
     for idx, case in enumerate(test_cases):
         q = case["question"]
@@ -308,4 +302,9 @@ def run_evaluation(test_set_path: str = "test_set.json", output_path: str = "eva
     print(f"Detailed results saved to: {output_path}\n")
 
 if __name__ == "__main__":
-    run_evaluation()
+    parser = argparse.ArgumentParser(description="Run RAG evaluation suite.")
+    parser.add_argument("--test-set", type=str, default="test_set.json", help="Path to test set JSON file")
+    parser.add_argument("--output", type=str, default="evaluation_results.json", help="Path to output results JSON")
+    args = parser.parse_args()
+    run_evaluation(test_set_path=args.test_set, output_path=args.output)
+

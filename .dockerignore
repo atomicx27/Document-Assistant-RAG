@@ -1,0 +1,9 @@
+.git
+.env
+chroma_db/
+chroma_db_*
+__pycache__/
+*.pyc
+.pytest_cache/
+scratch/
+evaluation_results.json

@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import os
 
@@ -45,6 +46,7 @@ st.title("🔍 Diagnostics & Debug Console")
 try:
     from src import config
     from src.rag_chain import RAGChain
+    from src.guardrails import sanitize_retrieved_chunks
     setup_successful = True
 except Exception as e:
     setup_successful = False
@@ -56,7 +58,6 @@ if not setup_successful:
 else:
     tab1, tab2, tab3 = st.tabs(["🚀 Query Debugger", "📦 Collection Inspector", "⚙️ System Configuration"])
     
-    # Initialize RAGChain
     rag_chain = RAGChain()
     
     # ------------------
@@ -65,9 +66,9 @@ else:
     with tab1:
         st.subheader("Interactive Query Step-by-Step Execution")
         test_query = st.text_input("Enter a query to inspect RAG pipeline internals:", value="Does the Hub work without internet access?")
+        debug_hybrid = st.checkbox("Use Hybrid Search (Vector + BM25 RRF)", value=config.ENABLE_HYBRID_SEARCH)
         
         if st.button("Inspect Pipeline Flow"):
-            # Step 1: Reformulate
             search_query = rag_chain.reformulate_query(test_query)
             
             st.markdown("### 1. Query Reformulation Phase")
@@ -76,49 +77,56 @@ else:
             - **Optimized Keyword Vector Query**: `{search_query}`
             """)
             
-            # Step 2: Retrieve Chunks
-            st.markdown("### 2. Retrieval & Score Calculations")
+            st.markdown("### 2. Retrieval & Hybrid Score Calculations")
+            retrieved = rag_chain.retriever.retrieve(
+                query=search_query,
+                top_k=config.TOP_K,
+                similarity_threshold=0.0,
+                use_hybrid=debug_hybrid,
+            )
             
-            # Fetch results directly from vectordb with similarity distance mapping
-            results = rag_chain.retriever.vectordb.similarity_search_with_score(search_query, k=config.TOP_K)
-            
-            if not results:
+            if not retrieved:
                 st.info("No documents returned from collection (database empty).")
             else:
-                for idx, (doc, distance) in enumerate(results):
-                    similarity = 1.0 / (1.0 + distance)
+                for idx, chunk in enumerate(retrieved):
+                    meta = chunk.get("metadata", {})
+                    similarity = chunk["similarity"]
                     passed = similarity >= config.SIMILARITY_THRESHOLD
                     badge_class = "pass-badge" if passed else "fail-badge"
                     badge_text = "PASS" if passed else "FILTERED"
+                    safe_source = html.escape(str(meta.get("source", "unknown")))
+                    safe_content = html.escape(str(chunk["page_content"]))
                     
                     st.markdown(f"""
                     <div class="debug-box">
-                        <strong>Chunk #{idx+1} from {doc.metadata.get('source')} (Page {doc.metadata.get('page')})</strong>
+                        <strong>Chunk #{idx+1} from {safe_source} (Page {meta.get('page', 1)})</strong>
                         <span class="badge {badge_class}">{badge_text}</span>
                         <br/>
-                        <code style="font-size: 12px;">Distance: {distance:.4f} | Similarity: {similarity:.4f} | Threshold: {config.SIMILARITY_THRESHOLD}</code>
+                        <code style="font-size: 12px;">
+                            Similarity: {similarity:.4f} | Vector: {chunk.get('vector_score', 0.0):.4f} |
+                            BM25: {chunk.get('bm25_score', 0.0):.4f} | RRF: {chunk.get('rrf_score', 0.0):.5f} |
+                            Threshold: {config.SIMILARITY_THRESHOLD}
+                        </code>
                         <div style="margin-top: 8px; font-size: 14px; padding: 8px; background: rgba(0,0,0,0.15); border-radius: 4px;">
-                            {doc.page_content}
+                            {safe_content}
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
             
-            # Step 3: Prompt preview
-            st.markdown("### 3. Prompt Construction & Grounding Instructions")
-            passed_chunks = [
-                {
-                    "page_content": doc.page_content,
-                    "metadata": doc.metadata,
-                    "similarity": 1.0 / (1.0 + distance)
-                }
-                for doc, distance in results if (1.0 / (1.0 + distance)) >= config.SIMILARITY_THRESHOLD
-            ]
+            st.markdown("### 3. IPI Sanitization & Prompt Context Preview")
+            passed_chunks = [c for c in retrieved if c["similarity"] >= config.SIMILARITY_THRESHOLD]
+            ipi_flags = []
+            if passed_chunks and config.ENABLE_IPI_SCANNER:
+                passed_chunks, ipi_flags = sanitize_retrieved_chunks(passed_chunks)
+            
+            if ipi_flags:
+                st.warning(f"🛡️ IPI Scanner neutralized {len(ipi_flags)} suspicious chunk(s): {ipi_flags}")
             
             if not passed_chunks:
-                st.warning("No chunks passed the similarity filter. The generator will trigger an automatic refusal.")
+                st.warning("No chunks passed the similarity/safety filter. The generator will trigger an automatic refusal.")
             else:
                 context_str = rag_chain.generator.format_context(passed_chunks)
-                st.text_area("Formulated Context Blocks sent to System Prompt:", value=context_str, height=200, disabled=True)
+                st.text_area("Formulated <retrieved_context> sent to System Prompt:", value=context_str, height=200, disabled=True)
                 
     # ------------------
     # TAB 2: Collection Inspector
@@ -130,7 +138,6 @@ else:
         
         if count > 0:
             try:
-                # Retrieve all documents inside collection (up to 100 max)
                 collection_data = rag_chain.retriever.vectordb._collection.get(
                     limit=100, 
                     include=["metadatas", "documents"]
@@ -141,14 +148,18 @@ else:
                 id_list = collection_data["ids"]
                 
                 for idx, (doc_text, meta, cid) in enumerate(zip(doc_list, meta_list, id_list)):
+                    meta = meta or {}
+                    safe_cid = html.escape(str(cid))
+                    safe_src = html.escape(str(meta.get("source")))
+                    safe_text = html.escape(str(doc_text))
                     st.markdown(f"""
                     <div class="debug-box">
-                        <strong>Node ID:</strong> <code style="font-size:11px;">{cid}</code> | 
-                        <strong>Source:</strong> <code>{meta.get('source')}</code> | 
+                        <strong>Node ID:</strong> <code style="font-size:11px;">{safe_cid}</code> | 
+                        <strong>Source:</strong> <code>{safe_src}</code> | 
                         <strong>Page:</strong> <code>{meta.get('page')}</code>
                         <br/>
                         <div style="font-size: 13px; margin-top: 6px; padding: 6px; background: rgba(128,128,128,0.05); border-radius: 4px; max-height: 100px; overflow-y: auto;">
-                            {doc_text}
+                            {safe_text}
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -163,9 +174,8 @@ else:
     with tab3:
         st.subheader("Active System Configuration Values")
         
-        # Obfuscate API key
         key = config.GEMINI_API_KEY
-        obfuscated_key = f"{key[:5]}...{key[-5:]}" if key and len(key) > 10 else "MISSING"
+        obfuscated_key = f"{key[:5]}...{key[-5:]}" if key and len(key) > 10 and key != "mock_key" else "MISSING / MOCK"
         
         st.markdown(f"""
         - **GEMINI_API_KEY**: `{obfuscated_key}`
@@ -175,6 +185,9 @@ else:
         - **Default Chunk Overlap (Tokens)**: `{config.CHUNK_OVERLAP}`
         - **Default Retrieval Top-K**: `{config.TOP_K}`
         - **Default Similarity Threshold**: `{config.SIMILARITY_THRESHOLD}`
+        - **Hybrid Search (`ENABLE_HYBRID_SEARCH`)**: `{config.ENABLE_HYBRID_SEARCH}` (RRF k=`{config.HYBRID_RRF_K}`)
+        - **Reranking (`ENABLE_RERANKING`)**: `{config.ENABLE_RERANKING}`
+        - **IPI Scanner (`ENABLE_IPI_SCANNER`)**: `{config.ENABLE_IPI_SCANNER}`
         - **Chroma Persist Directory**: `{config.CHROMA_PERSIST_DIR}`
         - **Ingest Data Source Directory**: `{config.DATA_DIR}`
         - **Near-Duplicate Filter (`ENABLE_NEAR_DEDUP`)**: `{config.ENABLE_NEAR_DEDUP}`

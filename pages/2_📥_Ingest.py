@@ -61,7 +61,7 @@ st.title("📥 Ingest Document Store")
 # Ingestion config folders
 try:
     from src import config
-    from src.ingest import ingest_pipeline
+    from src.ingest import ingest_pipeline, delete_document_from_store
     from src.retriever import DocumentRetriever
     setup_successful = True
 except Exception as e:
@@ -83,16 +83,16 @@ if setup_successful:
             </div>
             <div class="guide-card">
                 <div class="guide-icon">🔄</div>
-                <div class="guide-title">Updating & Appending</div>
+                <div class="guide-title">Incremental Updates</div>
                 <div class="guide-desc">
-                    You can add new files or updated manuals at any time. When you re-run ingestion, the system embeds and appends the new chunks to the active collection.
+                    Add new files or updated manuals at any time. Unchanged chunks are skipped automatically so re-indexing is fast and idempotent.
                 </div>
             </div>
             <div class="guide-card">
                 <div class="guide-icon">🗑️</div>
-                <div class="guide-title">Clearing / Rebuilding</div>
+                <div class="guide-title">Deleting / Rebuilding</div>
                 <div class="guide-desc">
-                    To completely reset the RAG database, click <b>Clear Vector Database</b>. This deletes all persisted vectors so you can index a fresh set of documents.
+                    Remove individual source documents from the list on the right, or click <b>Clear Vector Database</b> to reset the entire collection.
                 </div>
             </div>
         </div>
@@ -113,19 +113,18 @@ else:
     with col_left:
         st.subheader("📁 Upload New Files")
         uploaded_files = st.file_uploader(
-            "Upload files to ingest (.txt, .md, .pdf)",
-            type=["txt", "md", "pdf"],
+            "Upload files to ingest (.txt, .md, .pdf, .docx, .csv, .html)",
+            type=["txt", "md", "pdf", "docx", "csv", "html", "htm"],
             accept_multiple_files=True
         )
         
         if uploaded_files:
-            # Ensure data folder exists
             os.makedirs(config.DATA_DIR, exist_ok=True)
             saved_count = 0
             
             for file in uploaded_files:
-                target_path = Path(config.DATA_DIR) / file.name
-                # Save uploaded file contents
+                safe_name = Path(file.name).name
+                target_path = Path(config.DATA_DIR) / safe_name
                 with open(target_path, "wb") as f:
                     f.write(file.getbuffer())
                 saved_count += 1
@@ -145,7 +144,6 @@ else:
                 help="Determines the size of each document snippet in tokens. Smaller chunks capture local facts better, while larger chunks preserve broad context."
             )
             
-            # Ensure overlap doesn't exceed chunk size
             max_overlap = min(500, chunk_size - 50)
             chunk_overlap = st.slider(
                 "Chunk Overlap (Tokens)", 
@@ -155,10 +153,14 @@ else:
                 step=10,
                 help="Number of tokens shared between adjacent chunks. Overlap prevents information loss at chunk boundaries."
             )
+
+            force_reindex = st.checkbox(
+                "Force full re-index (re-embed existing chunks)",
+                value=False
+            )
             
             st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
             
-            # Trigger Ingestion
             ingest_clicked = st.button("🚀 Ingest & Index Documents", use_container_width=True, type="primary")
             
         if ingest_clicked:
@@ -173,13 +175,15 @@ else:
                         data_dir=config.DATA_DIR,
                         chunk_size=chunk_size,
                         chunk_overlap=chunk_overlap,
-                        progress_callback=update_progress
+                        progress_callback=update_progress,
+                        force_reindex=force_reindex
                     )
                 
                 progress_bar.empty()
+                st.session_state.pop("rag_chain", None)
                 if files > 0:
                     st.balloons()
-                    st.success(f"🎉 Ingestion Success! Embedded {embedded} chunks from {files} documents.")
+                    st.success(f"🎉 Ingestion Success! Embedded {embedded} new chunks across {files} document sections.")
                     st.rerun()
                 else:
                     st.warning("No new files found or all files skipped. Ensure supported files exist in the data folder.")
@@ -193,14 +197,15 @@ else:
         if st.button("🗑️ Clear Vector Database", use_container_width=True):
             try:
                 retriever.vectordb.delete_collection()
-                from langchain_community.vectorstores import Chroma
+                from langchain_chroma import Chroma
                 retriever.vectordb = Chroma(
                     collection_name=config.COLLECTION_NAME,
                     embedding_function=retriever.embeddings,
                     persist_directory=config.CHROMA_PERSIST_DIR
                 )
-                st.success("Successfully cleared all chunks in database!")
+                st.session_state.pop("rag_chain", None)
                 st.toast("Database cleared successfully!", icon="🗑️")
+                st.rerun()
             except Exception as e:
                 st.error(f"Failed to clear database: {e}")
                 
@@ -217,10 +222,25 @@ else:
             3. Click the **Ingest & Index Documents** button to embed and persist.
             """)
         else:
-            files = [p for p in data_path.glob("*") if p.is_file() and p.suffix.lower() in ['.pdf', '.txt', '.md']]
+            files = sorted(
+                [p for p in data_path.glob("*") if p.is_file() and p.suffix.lower() in ['.pdf', '.txt', '.md', '.docx', '.csv', '.html', '.htm']],
+                key=lambda p: p.name
+            )
             
             for file in files:
                 file_size_kb = os.path.getsize(file) / 1024.0
-                st.markdown(f"**📄 {file.name}** ({file_size_kb:.2f} KB)")
+                f_col1, f_col2 = st.columns([5, 1])
+                with f_col1:
+                    st.markdown(f"**📄 {file.name}** ({file_size_kb:.2f} KB)")
+                with f_col2:
+                    if st.button("🗑️", key=f"del_{file.name}", help=f"Delete {file.name} from disk & index"):
+                        deleted_chunks = delete_document_from_store(file.name)
+                        try:
+                            file.unlink()
+                        except Exception as del_err:
+                            st.error(f"Failed to delete file {file.name}: {del_err}")
+                        st.session_state.pop("rag_chain", None)
+                        st.toast(f"Removed {file.name} ({deleted_chunks} chunks)", icon="🗑️")
+                        st.rerun()
                 
 

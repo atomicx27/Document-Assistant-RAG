@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import time
 import requests
@@ -145,6 +146,14 @@ def show_chat():
     st.sidebar.header("🛠️ Retrieval Settings")
     top_k = st.sidebar.slider("Top K Chunks", min_value=1, max_value=8, value=3)
     threshold = st.sidebar.slider("Similarity Threshold", min_value=0.0, max_value=1.0, value=0.4, step=0.05)
+    use_hybrid = st.sidebar.toggle("Hybrid Search (Vector + BM25)", value=config.ENABLE_HYBRID_SEARCH)
+    available_sources = rag_chain.retriever.get_available_sources() if setup_successful and db_size > 0 else []
+    source_filter = st.sidebar.multiselect(
+        "Filter by Source Documents",
+        options=available_sources,
+        default=[],
+        help="Leave empty to search across all indexed documents."
+    )
     
     # Model Settings
     st.sidebar.markdown("---")
@@ -172,12 +181,13 @@ def show_chat():
     if st.sidebar.button("🧹 Clear Chat History", use_container_width=True):
         st.session_state.messages = []
         st.session_state.history = []
+        st.session_state.pop("pending_query", None)
         st.rerun()
     
     st.sidebar.markdown("---")
     st.sidebar.markdown("""
     <div style="font-size: 12px; opacity: 0.6; text-align: center; margin-top: 20px;">
-        ACME Document Q&A Assistant • v1.1
+        ACME Document Q&A Assistant • v1.2
     </div>
     """, unsafe_allow_html=True)
     
@@ -208,7 +218,7 @@ def show_chat():
             st.session_state.history = []
     
         # Empty State: show guidance and example question chips
-        if not st.session_state.messages:
+        if not st.session_state.messages and not st.session_state.get("pending_query"):
             st.markdown("### 👋 Welcome to the ACME Q&A Assistant!")
             st.markdown(
                 "<div class='hero-subtitle'>Ask any questions regarding company policies, guidelines, "
@@ -227,12 +237,12 @@ def show_chat():
                 <div class="guide-card">
                     <div class="guide-icon">🔍</div>
                     <div class="guide-title">2. Grounded Answers</div>
-                    <div class="guide-desc">Submit questions below. The retriever dynamically pulls matching context chunks and cites references (source document and page) in its reply.</div>
+                    <div class="guide-desc">Submit questions below. Hybrid retrieval pulls matching context chunks and cites references (source document and page) in its reply.</div>
                 </div>
                 <div class="guide-card">
                     <div class="guide-icon">🛡️</div>
                     <div class="guide-title">3. Safety Guardrails</div>
-                    <div class="guide-desc">Equipped with prompt injection defenses and leakage filters to prevent system instruction extraction and ensure reliable generation.</div>
+                    <div class="guide-desc">Equipped with prompt injection defenses, XML context isolation, and leakage filters to ensure safe, reliable generation.</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -251,80 +261,94 @@ def show_chat():
             for i, sug in enumerate(suggestions):
                 with cols[i % 2]:
                     if st.button(sug, use_container_width=True):
-                        # Simulate user message submission
-                        st.session_state.messages.append({"role": "user", "content": sug})
+                        st.session_state.pending_query = sug
                         st.rerun()
     
         # Display chat log
         for msg in st.session_state.messages:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
-                # Display source citations if assistant output has them
-                if msg["role"] == "assistant" and "sources" in msg and msg["sources"]:
+                if msg["role"] == "assistant" and msg.get("sources"):
                     with st.expander("📚 View Document Citations"):
                         for src in msg["sources"]:
+                            safe_source = html.escape(str(src["source"]))
+                            safe_snippet = html.escape(str(src["snippet"]))
+                            section_badge = f" • {html.escape(str(src['section']))}" if src.get("section") else ""
                             st.markdown(f"""
                             <div class="citation-container">
                                 <span class="citation-score">Relevance: {src['score']:.3f}</span>
-                                <div class="citation-header">📄 {src['source']} (Page {src['page']})</div>
-                                <i>"{src['snippet']}"</i>
+                                <div class="citation-header">📄 {safe_source} (Page {src['page']}{section_badge})</div>
+                                <i>"{safe_snippet}"</i>
                             </div>
                             """, unsafe_allow_html=True)
     
-        # Chat Input Box
-        if user_query := st.chat_input("Ask a question about ACME documents..."):
-            # Display user bubble
+        # Chat Input Box or Pending Suggested Question
+        typed_query = st.chat_input("Ask a question about ACME documents...")
+        user_query = typed_query or st.session_state.pop("pending_query", None)
+
+        if user_query:
             st.session_state.messages.append({"role": "user", "content": user_query})
             with st.chat_message("user"):
                 st.markdown(user_query)
     
-            # Generate Assistant response
             with st.chat_message("assistant"):
-                with st.spinner("Searching documents & generating answer..."):
-                    start_time = time.time()
-                    # Run the chain using config parameters
-                    try:
-                        result = rag_chain.run(
-                            query=user_query,
-                            history=st.session_state.history,
-                            top_k=top_k,
-                            similarity_threshold=threshold,
-                            model=selected_model
-                        )
-                        
-                        elapsed = time.time() - start_time
-                        answer = result["answer"]
-                        sources = result["sources"]
-                        is_refusal = result["is_refusal"]
-                        
-                        # Display response text
-                        st.markdown(answer)
-                        
-                        # Render citations
-                        if sources and not is_refusal:
-                            with st.expander("📚 View Document Citations"):
-                                for src in sources:
-                                    st.markdown(f"""
-                                    <div class="citation-container">
-                                        <span class="citation-score">Relevance: {src['score']:.3f}</span>
-                                        <div class="citation-header">📄 {src['source']} (Page {src['page']})</div>
-                                        <i>"{src['snippet']}"</i>
-                                    </div>
-                                    """, unsafe_allow_html=True)
-                                    
-                        # Save to state message logs
-                        st.session_state.messages.append({
-                            "role": "assistant",
-                            "content": answer,
-                            "sources": sources
-                        })
-                        
-                        # Save to memory tuple (only if not a query failure/refusal to avoid polluting history)
-                        if not is_refusal:
-                            st.session_state.history.append((user_query, answer))
-                            
-                    except Exception as e:
-                        st.error(f"❌ Error executing RAG chain: {e}")
+                try:
+                    from src.guardrails import check_output_guardrails
+                    stream_res = rag_chain.run_stream(
+                        query=user_query,
+                        history=st.session_state.history,
+                        top_k=top_k,
+                        similarity_threshold=threshold,
+                        model=selected_model,
+                        use_hybrid=use_hybrid,
+                        source_filter=source_filter or None,
+                    )
+
+                    if stream_res.get("ipi_flags"):
+                        st.caption("🛡️ Suspicious embedded instructions in retrieved context were neutralized.")
+
+                    stream_placeholder = st.empty()
+                    answer = stream_placeholder.write_stream(stream_res["token_stream"])
+
+                    is_safe_output, output_fallback_msg = check_output_guardrails(answer)
+                    if not is_safe_output:
+                        answer = output_fallback_msg
+                        stream_placeholder.markdown(answer)
+
+                    refusal_text = "I could not find this information in the available documents."
+                    is_refusal = (
+                        stream_res.get("is_refusal", False)
+                        or refusal_text.lower() in answer.lower()
+                        or answer == refusal_text
+                    )
+                    sources = stream_res.get("sources", [])
+
+                    if sources and not is_refusal:
+                        with st.expander("📚 View Document Citations"):
+                            for src in sources:
+                                safe_source = html.escape(str(src["source"]))
+                                safe_snippet = html.escape(str(src["snippet"]))
+                                section_badge = f" • {html.escape(str(src['section']))}" if src.get("section") else ""
+                                st.markdown(f"""
+                                <div class="citation-container">
+                                    <span class="citation-score">Relevance: {src['score']:.3f}</span>
+                                    <div class="citation-header">📄 {safe_source} (Page {src['page']}{section_badge})</div>
+                                    <i>"{safe_snippet}"</i>
+                                </div>
+                                """, unsafe_allow_html=True)
+
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": answer,
+                        "sources": [] if is_refusal else sources
+                    })
+
+                    if not is_refusal:
+                        st.session_state.history.append((user_query, answer))
+
+                except Exception as e:
+                    st.error(f"❌ Error executing RAG chain: {e}")
+
 
 
 # Configure dynamic navigation to ensure beautiful capital letters and emojis in the sidebar
